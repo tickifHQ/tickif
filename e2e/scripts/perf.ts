@@ -74,6 +74,7 @@ const loads: number[] = [];
 
 function measure(renderer: Renderer, run: number) {
   const label = `${renderer}-${run}`;
+  rmSync(served, { recursive: true, force: true });
   renameSync(resolve(builds, renderer), served);
   loads.push(loadavg()[0]!);
   try {
