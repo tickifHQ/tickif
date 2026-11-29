@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { cpSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
@@ -38,9 +39,30 @@ start(['dist/start-api.js'], resolve('.'), {
   PORT: new URL(apiUrl).port,
 });
 start(['dist/start-worker.js'], resolve('.'));
-const nextRequire = createRequire(resolve('../apps/web/package.json'));
-start(
-  [nextRequire.resolve('next/dist/bin/next'), 'dev', '--port', new URL(webUrl).port],
-  resolve('../apps/web'),
-  { NODE_ENV: 'development' },
-);
+const web = new URL(webUrl);
+const webApp = resolve('../apps/web');
+if (environment.E2E_WEB_MODE === 'production') {
+  // Serve the standalone build exactly as apps/web/Dockerfile assembles it.
+  const standalone = resolve(webApp, '.next/standalone/apps/web');
+  cpSync(resolve(webApp, '.next/static'), resolve(standalone, '.next/static'), { recursive: true });
+  cpSync(resolve(webApp, 'public'), resolve(standalone, 'public'), { recursive: true });
+  start(['server.js'], standalone, {
+    NODE_ENV: 'production',
+    HOSTNAME: web.hostname,
+    PORT: web.port,
+  });
+} else {
+  const nextRequire = createRequire(resolve(webApp, 'package.json'));
+  start(
+    [
+      nextRequire.resolve('next/dist/bin/next'),
+      'dev',
+      '--hostname',
+      web.hostname,
+      '--port',
+      web.port,
+    ],
+    webApp,
+    { NODE_ENV: 'development' },
+  );
+}
