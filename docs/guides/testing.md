@@ -178,6 +178,12 @@ pnpm test:e2e
 Screenshots, videos and traces belong in ignored `test-results/` directories and
 CI artifacts. Keep only deliberately referenced documentation images in Git.
 
+## Performance verification
+
+`e2e/perf/` measures a production build: cold entry, client navigation, typing
+latency, interaction flows and bundle size. See
+[performance verification](./performance-verification.md).
+
 ## Admin visibility coverage
 
 Focused coverage lives in `apps/api/tests/modules/admin-visibility/` and

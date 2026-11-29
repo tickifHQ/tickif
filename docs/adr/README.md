@@ -53,6 +53,14 @@ is accepted (2026-10-17). It defines read-only platform-admin access to full lea
 data and company/designer analytics, with India-date submission cohorts and
 explicit response/progression definitions. Consultation scheduling stays deferred.
 
+## Browser renderer
+
+[0023: Browser renderer](./0023-browser-renderer.md) is rejected (2026-11-29).
+TanStack Redact regressed blocking time, LCP, navigation and typing, broke
+image-crop zoom and duplicated page metadata, so React DOM stays the only browser
+renderer and no renderer build option ships. The
+[performance harness](../guides/performance-verification.md) it used remains.
+
 ## Production hosting
 
 [0022: AWS production hosting and release branches](./0022-production-hosting-and-release-branches.md)
@@ -73,7 +81,8 @@ silently treat a deviation as approved. Routine implementation details do not
 need a new ADR.
 
 Copy [the template](./template.md) to the next available `NNNN-short-topic.md`.
-Use `Proposed`, `Accepted`, `Deprecated` or `Superseded` as the status. Record the
+Use `Proposed`, `Accepted`, `Rejected`, `Deprecated` or `Superseded` as the
+status; `Rejected` records an evaluated proposal that was not adopted. Record the
 actual decision date; state when it is unknown rather than inventing one.
 
 Preserve context and consequences. Date amendments and distinguish the original

@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:install": "playwright install --with-deps chromium",
-    "build:launchers": "tsup"
+    "build:launchers": "tsup",
+    "perf": "tsx scripts/perf.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "catalog:",
