@@ -65,9 +65,12 @@ pnpm --filter @repo/e2e build:launchers
 pnpm --filter @repo/e2e perf --runs 5
 ```
 
-`perf` builds the web app, checks the build contains React DOM, then runs the
-passes. `--skip-build` reuses the build already in `test-results/perf/builds/`.
-Running it removes `apps/web/.next`.
+`perf` builds the web app once per renderer (`WEB_RENDERER=react-dom` and
+`redact`), checks that each build contains the expected client runtime, then runs
+the passes interleaved, alternating which renderer goes first, so drift on a
+shared machine affects both alike. `--renderers react-dom` measures one build;
+`--skip-build` reuses the builds already in `test-results/perf/builds/`. Running
+it removes `apps/web/.next`.
 
 Results are in `test-results/perf/`: `report.md` and `report.json` hold the
 medians, broken flows, observations and the load average at each pass boundary,

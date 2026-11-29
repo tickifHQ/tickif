@@ -181,7 +181,7 @@ CI artifacts. Keep only deliberately referenced documentation images in Git.
 ## Performance verification
 
 `e2e/perf/` measures a production build: cold entry, client navigation, typing
-latency, interaction flows and bundle size. See
+latency, interaction flows and bundle size, compared across renderer builds. See
 [performance verification](./performance-verification.md).
 
 ## Admin visibility coverage

@@ -22,7 +22,7 @@ type Renderer = (typeof renderers)[number];
 const { values } = parseArgs({
   options: {
     runs: { type: 'string', default: '5' },
-    renderers: { type: 'string', default: 'react-dom' },
+    renderers: { type: 'string', default: renderers.join(',') },
     'skip-build': { type: 'boolean', default: false },
   },
 });

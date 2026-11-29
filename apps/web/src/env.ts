@@ -10,6 +10,9 @@ import { z } from 'zod';
  */
 export const env = createEnv({
   server: {
+    // Build-time browser renderer (ADR 0023). Next keeps React for SSR and RSC
+    // either way; `redact` swaps only the client runtime via withRedact.
+    WEB_RENDERER: z.enum(['react-dom', 'redact']).default('react-dom'),
     // Origin allow-list for social-image reads; no storage credentials are needed.
     R2_ENDPOINT: z.url().optional(),
     R2_ACCOUNT_ID: z
@@ -42,6 +45,7 @@ export const env = createEnv({
   // NEXT_PUBLIC_* vars are inlined by Next at build time, so they must be
   // referenced literally here for the client bundle to see them.
   runtimeEnv: {
+    WEB_RENDERER: process.env.WEB_RENDERER,
     R2_ENDPOINT: process.env.R2_ENDPOINT,
     R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
