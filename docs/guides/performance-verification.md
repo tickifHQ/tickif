@@ -3,7 +3,8 @@
 `e2e/perf/` measures the production web build in Chromium and checks that the
 main interactive flows still work. Use it before and after changes that can move
 client performance: renderer or framework upgrades, new client libraries, large
-client components and bundling changes.
+client components and bundling changes. [ADR 0023](../adr/0023-browser-renderer.md)
+records the first comparison it produced.
 
 ## What one pass covers
 

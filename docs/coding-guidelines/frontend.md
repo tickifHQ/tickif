@@ -31,6 +31,16 @@ Scope: `apps/web/**`, `packages/ui/**`.
   (`components.json` routes output into `packages/ui`), then restyle with
   tokens if needed.
 
+## Browser renderer
+
+`next build` ships React DOM to the browser unless `WEB_RENDERER=redact` is set
+([ADR 0023](../adr/0023-browser-renderer.md)); server rendering always uses React.
+Keep code and tests renderer-neutral: no React DOM private node properties
+(`__reactFiber$`, `__reactProps$`), `findDOMNode` or `ReactDOM.render`. Wait for
+visible content or an app-owned marker instead. Measure client-runtime and heavy
+client-component changes with the
+[performance verification](../guides/performance-verification.md) harness.
+
 ## Don't
 
 - ❌ Mark a component `'use client'` just to fetch data.

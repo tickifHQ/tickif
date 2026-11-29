@@ -53,6 +53,13 @@ is accepted (2026-10-17). It defines read-only platform-admin access to full lea
 data and company/designer analytics, with India-date submission cohorts and
 explicit response/progression definitions. Consultation scheduling stays deferred.
 
+## Browser renderer
+
+[0023: Browser renderer](./0023-browser-renderer.md) is proposed (2026-11-29). React
+DOM stays the browser renderer; TanStack Redact remains a measured build option
+(`WEB_RENDERER=redact`) after it broke image-crop zoom, duplicated page metadata
+and regressed blocking time and interaction latency.
+
 ## Production hosting
 
 [0022: AWS production hosting and release branches](./0022-production-hosting-and-release-branches.md)

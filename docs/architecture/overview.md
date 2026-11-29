@@ -137,7 +137,9 @@ registration. Its separate ingress overlay is enabled only after launch review.
 See [production deployment preparation](../runbooks/production-deployment.md)
 for implemented release behavior and remaining provisioning/runtime work.
 
-- **web** builds with Next.js and produces a standalone Node deployment.
+- **web** builds with Next.js and produces a standalone Node deployment. The browser
+  renderer is a build setting (`WEB_RENDERER`, [ADR 0023](../adr/0023-browser-renderer.md));
+  React DOM is the default and server rendering always uses React.
 - **api** and **worker** bundle workspace packages with **tsup**; npm dependencies
   remain external and must be declared directly by the consuming app. Startup uses
   the telemetry preload/hook defined in each application's `package.json`.
