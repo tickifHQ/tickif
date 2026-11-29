@@ -2,8 +2,9 @@
 
 `e2e/perf/` measures the production web build in Chromium and checks that the
 main interactive flows still work. Use it before and after changes that can move
-client performance: renderer or framework upgrades, new client libraries, large
-client components and bundling changes.
+client performance: framework or renderer changes, new client libraries, large
+client components and bundling changes. [ADR 0023](../adr/0023-browser-renderer.md)
+records the first comparison it produced.
 
 ## What one pass covers
 
@@ -56,7 +57,7 @@ critical suite: database `tickif_perf_test`, Redis DB 11, Typesense prefix
 [E2E variables](../../e2e/critical-journeys.md); every launched server listens on
 loopback only.
 
-## Running a comparison
+## Running it
 
 ```bash
 pnpm --filter @repo/api build
@@ -65,13 +66,30 @@ pnpm --filter @repo/e2e build:launchers
 pnpm --filter @repo/e2e perf --runs 5
 ```
 
-`perf` builds the web app, checks the build contains React DOM, then runs the
-passes. `--skip-build` reuses the build already in `test-results/perf/builds/`.
-Running it removes `apps/web/.next`.
+`perf` builds the web app from the checkout, saves the output as
+`test-results/perf/builds/current/`, then runs the passes against it. Running it
+removes `apps/web/.next`.
+
+To compare a change with its base, save a build of each and measure them
+together:
+
+```bash
+git switch main && pnpm --filter @repo/e2e perf --save base
+git switch my-change && pnpm --filter @repo/e2e perf --save change
+pnpm --filter @repo/e2e perf --builds base,change --runs 5
+```
+
+Run `pnpm install` after switching when the branches' dependencies differ.
+
+`--save <name>` only builds. `--builds` measures saved builds without building;
+with two names it interleaves their passes and alternates which goes first each
+run, so drift on a shared machine affects both alike, and the report adds a
+change column for the second build against the first. `--builds current`
+measures the last default build again.
 
 Results are in `test-results/perf/`: `report.md` and `report.json` hold the
 medians, broken flows, observations and the load average at each pass boundary,
-and `runs/<renderer>-<n>/` holds each pass's sample and screenshots. The command
+and `runs/<build>-<n>/` holds each pass's sample and screenshots. The command
 exits non-zero when any pass broke a flow or saw a browser error. On a shared
 machine, take its benchmark lock for the whole run and quote the load with the
 results.

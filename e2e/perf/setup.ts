@@ -37,7 +37,7 @@ function run(args: string[]) {
 
 /**
  * Seeds the demo marketplace through the real media pipeline, then indexes it so
- * discovery pages render the same content for every run and renderer.
+ * discovery pages render the same content for every run and build.
  */
 export default async function setup() {
   await readiness();

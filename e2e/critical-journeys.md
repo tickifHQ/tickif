@@ -38,6 +38,11 @@ retained moderation history only inside the guarded local test database.
 Moderation fixture cleanup locks its projects and removes history and parent
 records in one transaction so late writes cannot race the foreign-key cleanup.
 
+Every launched server listens on loopback only. `E2E_WEB_MODE=production` serves
+an existing standalone `next build` instead of `next dev`; the
+[performance verification](../docs/guides/performance-verification.md) harness
+uses it.
+
 Playwright owns the processes and stops them after the run. Do not start another
 web/API instance on the same ports. A five-minute allowance applies only to cold
 stack startup; normal assertions have a ten-second deadline. The photo-processing

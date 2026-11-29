@@ -16,21 +16,21 @@ import { brotliCompressSync, constants } from 'node:zlib';
 import { environment } from '../perf/environment.js';
 import { sampleSchema, type Sample } from '../perf/sample.js';
 
-const renderers = ['react-dom', 'redact'] as const;
-type Renderer = (typeof renderers)[number];
-
 const { values } = parseArgs({
   options: {
     runs: { type: 'string', default: '5' },
-    renderers: { type: 'string', default: 'react-dom' },
-    'skip-build': { type: 'boolean', default: false },
+    save: { type: 'string' },
+    builds: { type: 'string' },
   },
 });
 const runs = Number(values.runs);
-const selected = values.renderers.split(',') as Renderer[];
 if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs must be a positive integer');
-if (!selected.every((renderer) => renderers.includes(renderer)))
-  throw new Error(`--renderers accepts ${renderers.join(', ')}`);
+const buildName = /^[\w.-]+$/;
+const selected = (values.builds ?? 'current').split(',');
+if (selected.length > 2 || !selected.every((name) => buildName.test(name)))
+  throw new Error('--builds takes one or two build names (letters, digits, ".", "-", "_")');
+if (values.save !== undefined && !buildName.test(values.save))
+  throw new Error('--save takes a build name (letters, digits, ".", "-", "_")');
 
 const root = resolve('..');
 const web = resolve(root, 'apps/web');
@@ -43,38 +43,27 @@ function exec(command: string, args: string[], cwd: string, env: NodeJS.ProcessE
   return spawnSync(command, args, { cwd, env, encoding: 'utf8', stdio: 'pipe' });
 }
 
-// Distinguishes the client runtimes in the emitted chunks; a mismatch means the switch did not apply.
-function assertRenderer(renderer: Renderer, dist: string) {
-  const chunks = resolve(dist, 'static/chunks');
-  const redact = readdirSync(chunks, { recursive: true })
-    .map(String)
-    .filter((file) => file.endsWith('.js'))
-    .some((file) => readFileSync(resolve(chunks, file), 'utf8').includes('identifierStrategy'));
-  if (redact !== (renderer === 'redact'))
-    throw new Error(`${renderer} build ${redact ? 'contains' : 'lacks'} the Redact client runtime`);
-}
-
-function build(renderer: Renderer) {
+/** Builds the checkout and keeps the output under `name`, so later runs can measure it. */
+function build(name: string) {
   rmSync(served, { recursive: true, force: true });
-  const env = { ...environment, NODE_ENV: 'production', WEB_RENDERER: renderer };
+  const env = { ...environment, NODE_ENV: 'production' };
   let result = exec('pnpm', ['exec', 'next', 'build'], web, env);
   // Next 16.4 stops an agent-run build once to show an upgrade notice; the retry proceeds.
   if (result.status !== 0 && `${result.stdout}${result.stderr}`.includes('SecurityFatalError'))
     result = exec('pnpm', ['exec', 'next', 'build'], web, env);
-  if (result.status !== 0)
-    throw new Error(`${renderer} build failed:\n${result.stdout}\n${result.stderr}`);
-  assertRenderer(renderer, served);
-  rmSync(resolve(builds, renderer), { recursive: true, force: true });
+  if (result.status !== 0) throw new Error(`Build failed:\n${result.stdout}\n${result.stderr}`);
+  rmSync(resolve(builds, name), { recursive: true, force: true });
   mkdirSync(builds, { recursive: true });
-  renameSync(served, resolve(builds, renderer));
+  renameSync(served, resolve(builds, name));
 }
 
 // Shared machines skew timings; the report states the load each pass ran under.
 const loads: number[] = [];
 
-function measure(renderer: Renderer, run: number) {
-  const label = `${renderer}-${run}`;
-  renameSync(resolve(builds, renderer), served);
+function measure(name: string, run: number) {
+  const label = `${name}-${run}`;
+  rmSync(served, { recursive: true, force: true });
+  renameSync(resolve(builds, name), served);
   loads.push(loadavg()[0]!);
   try {
     const result = spawnSync('pnpm', ['exec', 'playwright', 'test', '--config', 'perf.config.ts'], {
@@ -91,7 +80,7 @@ function measure(renderer: Renderer, run: number) {
     }
   } finally {
     loads.push(loadavg()[0]!);
-    renameSync(served, resolve(builds, renderer));
+    renameSync(served, resolve(builds, name));
   }
 }
 
@@ -110,21 +99,21 @@ function findSample(directory: string) {
   return file ? resolve(directory, file) : undefined;
 }
 
-function readSamples(renderer: Renderer) {
+function readSamples(name: string) {
   const samples: Sample[] = [];
   for (let run = 1; run <= runs; run++) {
-    const file = findSample(resolve(runsDir, `${renderer}-${run}`));
-    if (!file) throw new Error(`Missing sample for ${renderer}-${run}`);
+    const file = findSample(resolve(runsDir, `${name}-${run}`));
+    if (!file) throw new Error(`Missing sample for ${name}-${run}`);
     samples.push(sampleSchema.parse(JSON.parse(readFileSync(file, 'utf8'))));
   }
   return samples;
 }
 
-/** Brotli bytes (quality 11) of each distinct asset, read from that renderer's build. */
-function brotliBytes(renderer: Renderer, assets: Iterable<string>) {
+/** Brotli bytes (quality 11) of each distinct asset, read from that build's output. */
+function brotliBytes(name: string, assets: Iterable<string>) {
   const sizes = new Map<string, number>();
   for (const asset of new Set(assets)) {
-    const file = resolve(builds, renderer, decodeURIComponent(asset.replace('/_next/', '')));
+    const file = resolve(builds, name, decodeURIComponent(asset.replace('/_next/', '')));
     const body = readFileSync(file);
     sizes.set(
       asset,
@@ -134,11 +123,11 @@ function brotliBytes(renderer: Renderer, assets: Iterable<string>) {
   return sizes;
 }
 
-function bundles(renderer: Renderer, sample: Sample) {
+function bundles(name: string, sample: Sample) {
   const routes: Record<string, { js: number; css: number }> = {};
   const all = new Set<string>();
   for (const [route, entry] of Object.entries(sample.coldEntry)) {
-    const sizes = brotliBytes(renderer, entry.assets);
+    const sizes = brotliBytes(name, entry.assets);
     let js = 0;
     let css = 0;
     for (const [asset, size] of sizes) {
@@ -149,7 +138,7 @@ function bundles(renderer: Renderer, sample: Sample) {
     routes[route] = { js, css };
   }
   let js = 0;
-  for (const [asset, size] of brotliBytes(renderer, all)) if (asset.endsWith('.js')) js += size;
+  for (const [asset, size] of brotliBytes(name, all)) if (asset.endsWith('.js')) js += size;
   return { routes, allRoutesJs: js };
 }
 
@@ -165,8 +154,8 @@ type Summary = {
   bundles: ReturnType<typeof bundles>;
 };
 
-function summarize(renderer: Renderer): Summary {
-  const samples = readSamples(renderer);
+function summarize(name: string): Summary {
+  const samples = readSamples(name);
   const first = samples[0]!;
   const medianOf = (pick: (sample: Sample) => number) => median(samples.map(pick));
   const coldEntry: Summary['coldEntry'] = {};
@@ -221,7 +210,7 @@ function summarize(renderer: Renderer): Summary {
     flows,
     failures,
     observations,
-    bundles: bundles(renderer, first),
+    bundles: bundles(name, first),
   };
 }
 
@@ -232,8 +221,8 @@ const delta = (before: number, after: number) =>
     ? `${after >= before ? '+' : ''}${(((after - before) / before) * 100).toFixed(1)}%`
     : 'n/a';
 
-function markdown(summaries: Partial<Record<Renderer, Summary>>) {
-  const [a, b] = selected.map((renderer) => summaries[renderer]!);
+function markdown(summaries: Record<string, Summary>) {
+  const [a, b] = selected.map((name) => summaries[name]!);
   const columns = selected.length === 2 ? [...selected, 'change'] : selected;
   const row = (
     label: string,
@@ -252,9 +241,9 @@ function markdown(summaries: Partial<Record<Renderer, Summary>>) {
   ];
   const first = a ?? b!;
   const lines = [
-    '# Renderer comparison',
+    selected.length === 2 ? `# ${selected.join(' vs ')}` : `# ${selected[0]}`,
     '',
-    `Medians of ${first.runs} interleaved runs per renderer, ${first.cpuThrottle}x CPU throttling, loopback network, production build.`,
+    `Medians of ${first.runs} interleaved runs per build, ${first.cpuThrottle}x CPU throttling, loopback network, production build.`,
     `One-minute load average at pass boundaries: min ${Math.min(...loads).toFixed(0)}, median ${median(loads).toFixed(0)}, max ${Math.max(...loads).toFixed(0)} on ${cpus().length} CPUs.`,
     '',
     ...header('Bundle (Brotli, each asset counted once)'),
@@ -291,47 +280,49 @@ function markdown(summaries: Partial<Record<Renderer, Summary>>) {
   }
   lines.push('', ...header('Flows (wall time; a broken flow shows its failed runs)'));
   const flowNames = new Set(
-    selected.flatMap((renderer) => [
-      ...Object.keys(summaries[renderer]!.flows),
-      ...Object.keys(summaries[renderer]!.failures),
+    selected.flatMap((name) => [
+      ...Object.keys(summaries[name]!.flows),
+      ...Object.keys(summaries[name]!.failures),
     ]),
   );
   for (const flow of flowNames) {
-    const cells = selected.map((renderer) => {
-      const summary = summaries[renderer]!;
+    const cells = selected.map((name) => {
+      const summary = summaries[name]!;
       const failed = summary.failures[flow];
       return failed ? `failed ${failed.runs}/${summary.runs}` : ms(summary.flows[flow]!);
     });
-    const [before, after] = selected.map((renderer) => summaries[renderer]!.flows[flow]);
+    const [before, after] = selected.map((name) => summaries[name]!.flows[flow]);
     if (selected.length === 2) cells.push(before && after ? delta(before, after) : 'n/a');
     lines.push(`| ${flow} | ${cells.join(' | ')} |`);
   }
-  for (const renderer of selected)
-    for (const [flow, failure] of Object.entries(summaries[renderer]!.failures))
-      lines.push('', `${renderer} broke "${flow}": ${failure.error}`);
+  for (const name of selected)
+    for (const [flow, failure] of Object.entries(summaries[name]!.failures))
+      lines.push('', `${name} broke "${flow}": ${failure.error}`);
   lines.push('', '### Observations (runs showing each state)', '');
-  for (const renderer of selected)
-    for (const [name, counts] of Object.entries(summaries[renderer]!.observations))
+  for (const build of selected)
+    for (const [name, counts] of Object.entries(summaries[build]!.observations))
       lines.push(
-        `- ${renderer}, ${name}: ${Object.entries(counts)
+        `- ${build}, ${name}: ${Object.entries(counts)
           .map(([value, count]) => `${value} (${count})`)
           .join('; ')}`,
       );
   return `${lines.join('\n')}\n`;
 }
 
-if (!values['skip-build']) for (const renderer of selected) build(renderer);
-for (const renderer of selected) {
-  if (!existsSync(resolve(builds, renderer)))
-    throw new Error(`No ${renderer} build; omit --skip-build`);
-  assertRenderer(renderer, resolve(builds, renderer));
+if (values.save !== undefined) {
+  build(values.save);
+  process.exit();
 }
-// Alternate the order every run so drift on a shared host affects both renderers alike.
+if (values.builds === undefined) build('current');
+for (const name of selected)
+  if (!existsSync(resolve(builds, name)))
+    throw new Error(`No saved build "${name}"; create it with --save ${name}`);
+// Alternate the order every run so drift on a shared host affects both builds alike.
 for (let run = 1; run <= runs; run++) {
   const order = run % 2 ? selected : [...selected].reverse();
-  for (const renderer of order) measure(renderer, run);
+  for (const name of order) measure(name, run);
 }
-const summaries = Object.fromEntries(selected.map((renderer) => [renderer, summarize(renderer)]));
+const summaries = Object.fromEntries(selected.map((name) => [name, summarize(name)]));
 writeFileSync(resolve(output, 'report.json'), `${JSON.stringify(summaries, null, 2)}\n`);
 writeFileSync(resolve(output, 'report.md'), markdown(summaries));
 console.log(markdown(summaries));

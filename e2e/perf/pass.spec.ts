@@ -36,7 +36,7 @@ type Session = { context: BrowserContext; page: Page; errors: string[] };
  * is throttled and instrumented; a broken flow, browser error or failed request
  * fails the pass after its sample is written.
  */
-test('renderer pass', async ({ browser }, testInfo) => {
+test('performance pass', async ({ browser }, testInfo) => {
   const sessions: Session[] = [];
   const open = async (storageState?: Awaited<ReturnType<BrowserContext['storageState']>>) => {
     const context = await browser.newContext({ baseURL: webUrl, viewport, storageState });

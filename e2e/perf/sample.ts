@@ -11,14 +11,14 @@ const coldEntrySchema = z.object({
   assets: z.array(z.string()),
 });
 
-/** One renderer pass, written by `renderer.spec.ts` and aggregated by `scripts/perf.ts`. */
+/** One measurement pass, written by `pass.spec.ts` and aggregated by `scripts/perf.ts`. */
 export const sampleSchema = z.object({
   cpuThrottle: z.number(),
   coldEntry: z.record(z.string(), coldEntrySchema),
   navigation: z.record(z.string(), z.number()),
   typing: z.record(z.string(), z.array(z.number())),
   flows: z.record(z.string(), z.number()),
-  // Behavior that legitimately varies with timing, compared across renderers rather than asserted.
+  // Behavior that legitimately varies with timing, compared across runs rather than asserted.
   observations: z.record(z.string(), z.string()),
   // Flows that broke, with the first line of their error.
   failures: z.record(z.string(), z.string()),

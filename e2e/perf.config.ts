@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import { environment, webUrl } from './perf/environment';
 
-// One renderer pass against a production build. `scripts/perf.ts` builds each
-// renderer, runs this config repeatedly and writes the comparison report.
+// One measurement pass against a production build. `scripts/perf.ts` builds the
+// web app, runs this config repeatedly and writes the report.
 export default defineConfig({
   testDir: './perf',
   timeout: 600_000,
