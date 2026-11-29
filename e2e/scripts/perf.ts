@@ -243,7 +243,7 @@ function markdown(summaries: Record<string, Summary>) {
   const lines = [
     selected.length === 2 ? `# ${selected.join(' vs ')}` : `# ${selected[0]}`,
     '',
-    `Medians of ${first.runs} interleaved runs per build, ${first.cpuThrottle}x CPU throttling, loopback network, production build.`,
+    `Medians of ${first.runs} ${selected.length === 2 ? 'interleaved ' : ''}runs per build, ${first.cpuThrottle}x CPU throttling, loopback network, production build.`,
     `One-minute load average at pass boundaries: min ${Math.min(...loads).toFixed(0)}, median ${median(loads).toFixed(0)}, max ${Math.max(...loads).toFixed(0)} on ${cpus().length} CPUs.`,
     '',
     ...header('Bundle (Brotli, each asset counted once)'),
