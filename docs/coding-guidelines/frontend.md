@@ -31,6 +31,12 @@ Scope: `apps/web/**`, `packages/ui/**`.
   (`components.json` routes output into `packages/ui`), then restyle with
   tokens if needed.
 
+## Performance
+
+Measure framework upgrades, new client libraries, heavy client components and
+bundling changes with the
+[performance verification](../guides/performance-verification.md) harness.
+
 ## Don't
 
 - ❌ Mark a component `'use client'` just to fetch data.
