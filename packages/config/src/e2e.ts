@@ -47,6 +47,8 @@ export const e2eEnvironmentSchema = z
     PUBLIC_WEB_URL: localUrl.default('http://localhost:3000'),
     WORKER_HEALTH_PORT: z.coerce.number().int().min(1024).max(65535).default(3002),
     E2E_PROVIDER_PORT: z.coerce.number().int().min(1024).max(65535).default(3103),
+    // `production` serves an existing standalone `next build` (performance runs).
+    E2E_WEB_MODE: z.enum(['development', 'production']).default('development'),
   })
   .meta({ id: 'E2eEnvironment' });
 
@@ -110,9 +112,12 @@ export function buildE2eEnvironment(environment: NodeJS.ProcessEnv) {
   } satisfies NodeJS.ProcessEnv;
 }
 
-/** Called before imports of DB/auth/config singletons, including Playwright workers. */
-export function installE2eEnvironment() {
-  const environment = buildE2eEnvironment(process.env);
+/**
+ * Called before imports of DB/auth/config singletons, including Playwright workers.
+ * `defaults` apply only to variables the caller's environment leaves unset.
+ */
+export function installE2eEnvironment(defaults: NodeJS.ProcessEnv = {}) {
+  const environment = buildE2eEnvironment({ ...defaults, ...process.env });
   Object.assign(process.env, environment);
   return environment;
 }

@@ -26,6 +26,9 @@ async function clearLoginCodeLimits(identifier: `phone:${string}` | `email:${str
 export const clearEmailLoginCodeLimits = (email: string) =>
   clearLoginCodeLimits(`email:${email.toLowerCase()}`);
 
+export const clearPhoneLoginCodeLimits = (phoneNumber: string) =>
+  clearLoginCodeLimits(`phone:${phoneNumber}`);
+
 export async function signInPhone(context: BrowserContext, phoneNumber: string | null) {
   if (!phoneNumber) throw new Error('Synthetic user needs a phone number');
   await clearLoginCodeLimits(`phone:${phoneNumber}`);
